@@ -1,0 +1,99 @@
+package com.statussaver.whatsapp.ui.main
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.statussaver.whatsapp.data.datastore.PreferencesManager
+import com.statussaver.whatsapp.data.repository.StatusRepository
+import com.statussaver.whatsapp.model.StatusMedia
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class StatusFilter {
+    ALL, PHOTOS, VIDEOS
+}
+
+data class MainUiState(
+    val folderUri: String? = null,
+    val statuses: List<StatusMedia> = emptyList(),
+    val isLoading: Boolean = false,
+    val filter: StatusFilter = StatusFilter.ALL,
+    val errorMessage: String? = null
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val preferencesManager = PreferencesManager(application)
+    private val repository = StatusRepository(application)
+
+    private val _uiState = MutableStateFlow(MainUiState())
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            preferencesManager.statusFolderUriFlow.collect { uriStr ->
+                _uiState.update { it.copy(folderUri = uriStr) }
+                if (!uriStr.isNullOrBlank()) {
+                    loadStatuses()
+                }
+            }
+        }
+    }
+
+    fun saveFolderUri(uri: Uri, grantPersistable: Boolean = true) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            if (grantPersistable) {
+                try {
+                    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    context.contentResolver.takePersistableUriPermission(uri, flags)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+            preferencesManager.saveStatusFolderUri(uri.toString())
+            loadStatuses()
+        }
+    }
+
+    fun loadStatuses() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val folderUri = _uiState.value.folderUri
+                val statuses = repository.getStatuses(folderUri)
+                _uiState.update { it.copy(statuses = statuses, isLoading = false) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "Failed to load statuses") }
+            }
+        }
+    }
+
+    fun setFilter(filter: StatusFilter) {
+        _uiState.update { it.copy(filter = filter) }
+    }
+
+    fun saveMedia(media: StatusMedia, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val success = repository.saveMediaToGallery(getApplication(), media)
+            if (success) {
+                onResult(true, "Saved to Gallery successfully")
+            } else {
+                onResult(false, "Failed to save media")
+            }
+        }
+    }
+
+    fun shareMediaAnywhere(media: StatusMedia) {
+        repository.shareMediaAnywhere(getApplication(), media)
+    }
+
+    fun shareMediaToWhatsApp(media: StatusMedia) {
+        repository.shareMediaToWhatsApp(getApplication(), media)
+    }
+}
