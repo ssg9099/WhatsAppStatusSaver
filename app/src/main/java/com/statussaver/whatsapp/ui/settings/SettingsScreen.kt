@@ -103,14 +103,26 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "WhatsApp Status Saver v1.0",
+                        text = "StatusSaver – Photos & Videos v1.0",
                         style = MaterialTheme.typography.bodyLarge,
                         color = PrimaryText
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "A lightweight, privacy-friendly app to view and share WhatsApp photo and video statuses locally.",
+                        text = "Developed by TechHelp Studio",
                         style = MaterialTheme.typography.bodyMedium,
+                        color = PrimaryAccent
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "A lightweight, privacy-friendly app to view, save, and share photo and video statuses locally.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SecondaryText
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Disclaimer: StatusSaver is not affiliated with, endorsed by, or sponsored by WhatsApp LLC or Meta Platforms, Inc.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = SecondaryText
                     )
                 }

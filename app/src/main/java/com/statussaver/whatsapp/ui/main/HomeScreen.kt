@@ -75,7 +75,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Status Saver", color = PrimaryText, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                title = { Text("StatusSaver", color = PrimaryText, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkSurface),
                 actions = {
                     IconButton(onClick = onRefresh) {
@@ -96,11 +96,10 @@ fun HomeScreen(
         ) {
             // Filter Tabs
             if (!uiState.folderUri.isNullOrBlank()) {
-                ScrollableTabRow(
+                TabRow(
                     selectedTabIndex = uiState.filter.ordinal,
                     containerColor = DarkSurface,
-                    contentColor = PrimaryAccent,
-                    edgePadding = 16.dp
+                    contentColor = PrimaryAccent
                 ) {
                     Tab(
                         selected = uiState.filter == StatusFilter.ALL,

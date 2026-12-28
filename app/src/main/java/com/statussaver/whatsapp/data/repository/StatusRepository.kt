@@ -82,9 +82,9 @@ class StatusRepository(private val context: Context) {
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val relativePath = if (media.isVideo) {
-                        Environment.DIRECTORY_MOVIES + File.separator + "WhatsApp Status Saver"
+                        Environment.DIRECTORY_MOVIES + File.separator + "StatusSaver"
                     } else {
-                        Environment.DIRECTORY_PICTURES + File.separator + "WhatsApp Status Saver"
+                        Environment.DIRECTORY_PICTURES + File.separator + "StatusSaver"
                     }
                     put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
