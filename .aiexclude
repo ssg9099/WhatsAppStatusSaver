@@ -1,0 +1,28 @@
+# Local environment & API keys
+local.properties
+*.env
+.env.*
+secrets.properties
+api_keys.*
+
+# App signing keystores & credentials
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+signing.properties
+
+# Firebase, Google Cloud & third-party service configs
+google-services.json
+firebase-debug.log
+*service-account*.json
+*credentials*.json
+
+# Build outputs & generated caches (saves token context)
+build/
+.gradle/
+.cxx/
+*.apk
+*.aab

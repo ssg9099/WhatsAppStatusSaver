@@ -1,8 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+val versionPropsFile = file("version.properties")
+val versionProps = Properties()
+
+if (versionPropsFile.exists()) {
+    versionPropsFile.inputStream().use { versionProps.load(it) }
+} else {
+    versionProps["VERSION_CODE"] = "5"
+    versionProps["VERSION_MAJOR"] = "1"
+    versionProps["VERSION_MINOR"] = "0"
+    versionProps["VERSION_PATCH"] = "1"
+    versionPropsFile.writer().use { versionProps.store(it, null) }
+}
+
+val currentVersionCode = (versionProps["VERSION_CODE"] as? String)?.toInt() ?: 5
+val versionMajor = (versionProps["VERSION_MAJOR"] as? String)?.toInt() ?: 1
+val versionMinor = (versionProps["VERSION_MINOR"] as? String)?.toInt() ?: 0
+val versionPatch = (versionProps["VERSION_PATCH"] as? String)?.toInt() ?: 1
 
 android {
     namespace = "com.statussaver.whatsapp"
@@ -12,8 +32,8 @@ android {
         applicationId = "com.techhelpstudio.statussaver"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = currentVersionCode
+        versionName = "$versionMajor.$versionMinor.$versionPatch"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
