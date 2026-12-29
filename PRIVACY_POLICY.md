@@ -37,7 +37,7 @@ TechHelp Studio may update this Privacy Policy from time to time. Updates will b
 ## Contact Us
 
 If you have questions about this Privacy Policy, contact TechHelp Studio at:  
-**Email:** `[YOUR_SUPPORT_EMAIL]`
+**Email:** `techhelp3396@gmail.com`
 
 ---
 
