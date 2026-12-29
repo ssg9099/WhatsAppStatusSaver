@@ -1,6 +1,8 @@
 package com.statussaver.whatsapp.ui.navigation
 
 import android.widget.Toast
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -45,7 +47,23 @@ fun NavGraph(
         navController = navController,
         startDestination = Screen.Home.route
     ) {
-        composable(Screen.Home.route) {
+        composable(
+            route = Screen.Home.route,
+            exitTransition = {
+                if (targetState.destination.route == Screen.Settings.route) {
+                    slideOutHorizontally(tween(300)) { it }
+                } else {
+                    ExitTransition.None
+                }
+            },
+            popEnterTransition = {
+                if (initialState.destination.route == Screen.Settings.route) {
+                    slideInHorizontally(tween(300)) { it }
+                } else {
+                    EnterTransition.None
+                }
+            }
+        ) {
             HomeScreen(
                 uiState = uiState,
                 onFolderSelected = { uri -> viewModel.saveFolderUri(uri) },
@@ -105,7 +123,15 @@ fun NavGraph(
                 )
             }
         }
-        composable(Screen.Settings.route) {
+        composable(
+            route = Screen.Settings.route,
+            enterTransition = {
+                slideInHorizontally(tween(300)) { -it / 4 }
+            },
+            popExitTransition = {
+                slideOutHorizontally(tween(260)) { -it }
+            }
+        ) {
             SettingsScreen(
                 isDarkTheme = uiState.isDarkTheme,
                 onDarkThemeChanged = viewModel::setDarkTheme,
