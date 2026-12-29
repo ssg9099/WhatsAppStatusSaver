@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,7 +46,7 @@ fun RealPhotoMediaThumbnail(index: Int, isVideo: Boolean) {
     Box(modifier = Modifier.fillMaxSize()) {
         Image(
             painter = painterResource(id = drawableRes),
-            contentDescription = "Status Photo",
+            contentDescription = stringResource(R.string.status_photo),
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
@@ -60,7 +61,7 @@ fun RealPhotoMediaThumbnail(index: Int, isVideo: Boolean) {
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play Video",
+                    contentDescription = stringResource(R.string.play_video),
                     tint = PrimaryAccent,
                     modifier = Modifier.size(30.dp)
                 )
@@ -90,14 +91,14 @@ fun MockHomeScreen(filter: StatusFilter) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("StatusSaver", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 22.sp) },
+                title = { Text(stringResource(R.string.app_name), color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 22.sp) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkSurface),
                 actions = {
                     IconButton(onClick = {}) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PrimaryAccent)
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh), tint = PrimaryAccent)
                     }
                     IconButton(onClick = {}) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = SecondaryText)
+                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings), tint = SecondaryText)
                     }
                 }
             )
@@ -117,17 +118,17 @@ fun MockHomeScreen(filter: StatusFilter) {
                 Tab(
                     selected = filter == StatusFilter.ALL,
                     onClick = {},
-                    text = { Text("All (6)", color = if (filter == StatusFilter.ALL) PrimaryAccent else SecondaryText, fontWeight = FontWeight.SemiBold) }
+                    text = { Text(stringResource(R.string.all_count, 6), color = if (filter == StatusFilter.ALL) PrimaryAccent else SecondaryText, fontWeight = FontWeight.SemiBold) }
                 )
                 Tab(
                     selected = filter == StatusFilter.PHOTOS,
                     onClick = {},
-                    text = { Text("Photos (4)", color = if (filter == StatusFilter.PHOTOS) PrimaryAccent else SecondaryText, fontWeight = FontWeight.SemiBold) }
+                    text = { Text(stringResource(R.string.photos_count, 4), color = if (filter == StatusFilter.PHOTOS) PrimaryAccent else SecondaryText, fontWeight = FontWeight.SemiBold) }
                 )
                 Tab(
                     selected = filter == StatusFilter.VIDEOS,
                     onClick = {},
-                    text = { Text("Videos (2)", color = if (filter == StatusFilter.VIDEOS) PrimaryAccent else SecondaryText, fontWeight = FontWeight.SemiBold) }
+                    text = { Text(stringResource(R.string.videos_count, 2), color = if (filter == StatusFilter.VIDEOS) PrimaryAccent else SecondaryText, fontWeight = FontWeight.SemiBold) }
                 )
             }
 
@@ -164,13 +165,13 @@ fun MockHomeScreen(filter: StatusFilter) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(onClick = {}, modifier = Modifier.size(30.dp)) {
-                                    Icon(Icons.Default.Save, contentDescription = "Save", tint = PrimaryAccent, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save), tint = PrimaryAccent, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = {}, modifier = Modifier.size(30.dp)) {
-                                    Icon(Icons.Default.Share, contentDescription = "Share", tint = PrimaryText, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.share), tint = PrimaryText, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = {}, modifier = Modifier.size(30.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Repost", tint = PrimaryAccent, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.repost), tint = PrimaryAccent, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -187,10 +188,10 @@ fun MockPreviewScreen(sceneIndex: Int, isVideo: Boolean) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isVideo) "Video Preview (2/6)" else "Photo Preview (1/6)", color = PrimaryText, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.preview_position, stringResource(if (isVideo) R.string.video_preview else R.string.photo_preview), if (isVideo) 2 else 1, 6), color = PrimaryText, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = {}) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PrimaryText)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = PrimaryText)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkSurface)
@@ -227,7 +228,7 @@ fun MockPreviewScreen(sceneIndex: Int, isVideo: Boolean) {
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Save",
+                            text = stringResource(R.string.save),
                             color = DarkBackground,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
@@ -251,7 +252,7 @@ fun MockPreviewScreen(sceneIndex: Int, isVideo: Boolean) {
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Share",
+                            text = stringResource(R.string.share),
                             color = PrimaryText,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
@@ -275,7 +276,7 @@ fun MockPreviewScreen(sceneIndex: Int, isVideo: Boolean) {
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Repost",
+                            text = stringResource(R.string.repost),
                             color = PrimaryAccent,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
@@ -302,10 +303,10 @@ fun MockSettingsScreen() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings", color = PrimaryText, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings), color = PrimaryText, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = {}) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PrimaryText)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = PrimaryText)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkSurface)
@@ -326,14 +327,14 @@ fun MockSettingsScreen() {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "WhatsApp Status Folder",
+                        text = stringResource(R.string.status_folder),
                         style = MaterialTheme.typography.titleLarge,
                         color = PrimaryText,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Android/media/com.whatsapp/WhatsApp/Media/.Statuses",
+                        text = stringResource(R.string.status_path),
                         style = MaterialTheme.typography.bodyMedium,
                         color = SecondaryText
                     )
@@ -342,7 +343,7 @@ fun MockSettingsScreen() {
                         onClick = {},
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryAccent)
                     ) {
-                        Text("Connected", color = DarkBackground, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.connected), color = DarkBackground, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -353,26 +354,26 @@ fun MockSettingsScreen() {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "About StatusSaver",
+                        text = stringResource(R.string.about_app),
                         style = MaterialTheme.typography.titleLarge,
                         color = PrimaryText,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "StatusSaver – Photos & Videos v1.0",
+                        text = stringResource(R.string.about_version),
                         style = MaterialTheme.typography.bodyLarge,
                         color = PrimaryText
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Developed by TechHelp Studio",
+                        text = stringResource(R.string.developed_by),
                         style = MaterialTheme.typography.bodyMedium,
                         color = PrimaryAccent
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "A lightweight, privacy-friendly app to view, save, and share photo and video statuses locally.",
+                        text = stringResource(R.string.about_description),
                         style = MaterialTheme.typography.bodyMedium,
                         color = SecondaryText
                     )

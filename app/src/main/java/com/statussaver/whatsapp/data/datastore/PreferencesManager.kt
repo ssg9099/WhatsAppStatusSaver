@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -16,7 +17,19 @@ class PreferencesManager(private val context: Context) {
 
     companion object {
         private val STATUS_FOLDER_URI_KEY = stringPreferencesKey("status_folder_uri")
+        private val LANGUAGE_CONFIRMED = booleanPreferencesKey("language_confirmed")
         private val DARK_THEME_KEY = booleanPreferencesKey("dark_theme")
+    }
+
+    suspend fun needsLanguageSelection(): Boolean {
+        val preferences = context.dataStore.data.first()
+        // Older versions only stored the folder and theme.
+        return preferences[LANGUAGE_CONFIRMED] != true &&
+            preferences[STATUS_FOLDER_URI_KEY] == null && preferences[DARK_THEME_KEY] == null
+    }
+
+    suspend fun confirmLanguage() {
+        context.dataStore.edit { it[LANGUAGE_CONFIRMED] = true }
     }
 
     val statusFolderUriFlow: Flow<String?> = context.dataStore.data

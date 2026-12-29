@@ -59,11 +59,16 @@ fun MediaPreviewScreen(
                     val titleText = currentMedia?.let {
                         val mediaType = if (it.isVideo) stringResource(R.string.video_preview) else stringResource(R.string.photo_preview)
                         if (statuses.size > 1) {
-                            "$mediaType (${pagerState.currentPage + 1}/${statuses.size})"
+                            stringResource(
+                                R.string.preview_position,
+                                mediaType,
+                                pagerState.currentPage + 1,
+                                statuses.size
+                            )
                         } else {
                             mediaType
                         }
-                    } ?: "Preview"
+                    } ?: stringResource(R.string.preview)
                     Text(titleText, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = {
@@ -93,7 +98,7 @@ fun MediaPreviewScreen(
                             onClick = { onSaveClick(media) },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             shape = MaterialTheme.shapes.medium,
                             contentPadding = PaddingValues(horizontal = 4.dp)
@@ -117,7 +122,7 @@ fun MediaPreviewScreen(
                             onClick = { onShareAnywhereClick(media) },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = MaterialTheme.shapes.medium,
                             contentPadding = PaddingValues(horizontal = 4.dp)
@@ -141,7 +146,7 @@ fun MediaPreviewScreen(
                             onClick = { onShareWhatsAppClick(media) },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = MaterialTheme.shapes.medium,
                             contentPadding = PaddingValues(horizontal = 4.dp)

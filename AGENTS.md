@@ -7,6 +7,8 @@
 - **DI:** Hilt / ViewModels (`@HiltViewModel`, `@Inject`).
 - **Networking & Storage:** DataStore Preferences for app settings; Storage Access Framework (SAF) / DocumentFile for media access; ExoPlayer / Media3 & Coil for media playback and image loading.
 
+- **App language:** Use AppCompatDelegate with AppCompatActivity and automatic locale storage. Before showing the navigation graph, check the first-launch language prompt in MainViewModel. DataStore remembers confirmation, including System default. Keep the English defaults, all translated resources, the shared searchable language picker and `res/xml/locales_config.xml` in sync.
+
 ## Key Project Paths
 - **Navigation graph:** `app/src/main/java/com/statussaver/whatsapp/ui/navigation/NavGraph.kt`
 - **Theme & Design System:** `app/src/main/java/com/statussaver/whatsapp/ui/theme/`

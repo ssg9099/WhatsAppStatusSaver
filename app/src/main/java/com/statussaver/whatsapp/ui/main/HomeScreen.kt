@@ -8,6 +8,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedContent
@@ -35,14 +40,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.decode.GifDecoder
 import coil.decode.VideoFrameDecoder
 import androidx.compose.ui.res.stringResource
 import com.statussaver.whatsapp.R
 import com.statussaver.whatsapp.model.StatusMedia
+import com.statussaver.whatsapp.ui.theme.FolderExamplePadding
+import com.statussaver.whatsapp.ui.theme.WhatsAppStatusSaverTheme
 
 @Composable
 fun HomeScreen(
@@ -79,6 +88,8 @@ fun HomeScreen(
         }
     }
 
+    var showFolderAccessGuide by remember { mutableStateOf(false) }
+
     val launchFolderPicker = {
         val initialUri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3AAndroid%2Fmedia%2Fcom.whatsapp%2FWhatsApp%2FMedia%2F.Statuses")
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
@@ -87,10 +98,20 @@ fun HomeScreen(
         folderPickerLauncher.launch(intent)
     }
 
+    if (showFolderAccessGuide) {
+        FolderAccessGuideDialog(
+            onContinue = {
+                showFolderAccessGuide = false
+                launchFolderPicker()
+            },
+            onDismiss = { showFolderAccessGuide = false }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("StatusSaver", color = MaterialTheme.colorScheme.onBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                title = { Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.onBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onSettingsClick) {
                         Icon(
@@ -110,6 +131,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             // Filter Tabs
             if (!uiState.folderUri.isNullOrBlank()) {
                 TabRow(
@@ -120,17 +142,17 @@ fun HomeScreen(
                     Tab(
                         selected = uiState.filter == StatusFilter.ALL,
                         onClick = { onFilterSelected(StatusFilter.ALL) },
-                        text = { Text("All (${uiState.statuses.size})", color = if (uiState.filter == StatusFilter.ALL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        text = { Text(stringResource(R.string.all_count, uiState.statuses.size), color = if (uiState.filter == StatusFilter.ALL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     )
                     Tab(
                         selected = uiState.filter == StatusFilter.PHOTOS,
                         onClick = { onFilterSelected(StatusFilter.PHOTOS) },
-                        text = { Text("Photos (${uiState.statuses.count { !it.isVideo }})", color = if (uiState.filter == StatusFilter.PHOTOS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        text = { Text(stringResource(R.string.photos_count, uiState.statuses.count { !it.isVideo }), color = if (uiState.filter == StatusFilter.PHOTOS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     )
                     Tab(
                         selected = uiState.filter == StatusFilter.VIDEOS,
                         onClick = { onFilterSelected(StatusFilter.VIDEOS) },
-                        text = { Text("Videos (${uiState.statuses.count { it.isVideo }})", color = if (uiState.filter == StatusFilter.VIDEOS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        text = { Text(stringResource(R.string.videos_count, uiState.statuses.count { it.isVideo }), color = if (uiState.filter == StatusFilter.VIDEOS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     )
                 }
             }
@@ -146,12 +168,12 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(uiState.filter) {
+                        .pointerInput(uiState.filter, rtl) {
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
-                                totalDrag += dragAmount
+                                totalDrag += if (rtl) -dragAmount else dragAmount
                             },
                             onDragEnd = {
                                 val filters = StatusFilter.entries
@@ -170,14 +192,14 @@ fun HomeScreen(
                     AnimatedContent(
                         targetState = uiState.filter,
                         transitionSpec = {
-                            val movingForward = targetState.ordinal > initialState.ordinal
+                            val enterFromRight = (targetState.ordinal > initialState.ordinal) != rtl
                             val enter = slideInHorizontally(
                                 animationSpec = tween(240),
-                                initialOffsetX = { width -> if (movingForward) width / 6 else -width / 6 }
+                                initialOffsetX = { width -> if (enterFromRight) width / 6 else -width / 6 }
                             ) + fadeIn(tween(180))
                             val exit = slideOutHorizontally(
                                 animationSpec = tween(200),
-                                targetOffsetX = { width -> if (movingForward) -width / 8 else width / 8 }
+                                targetOffsetX = { width -> if (enterFromRight) -width / 8 else width / 8 }
                             ) + fadeOut(tween(160))
                             enter togetherWith exit
                         },
@@ -195,29 +217,30 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(24.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "WhatsApp status folder is not connected.",
+                            text = stringResource(R.string.folder_disconnected),
                             style = MaterialTheme.typography.titleLarge,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Tap below to grant access to the WhatsApp Status folder (Android/media/com.whatsapp/WhatsApp/Media/.Statuses).",
+                            text = stringResource(R.string.folder_instructions, stringResource(R.string.status_path)),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(
-                            onClick = { launchFolderPicker() },
+                            onClick = { showFolderAccessGuide = true },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Text("Grant Folder Access", color = MaterialTheme.colorScheme.background, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text(stringResource(R.string.grant_access), color = MaterialTheme.colorScheme.background, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         }
                     }
                 } else if (uiState.isLoading && uiState.statuses.isEmpty()) {
@@ -226,18 +249,20 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(24.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "No statuses found",
+                            text = stringResource(uiState.errorMessage ?: R.string.no_statuses),
+                            textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Make sure WhatsApp statuses have been viewed recently on your device.",
+                            text = stringResource(R.string.empty_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -247,7 +272,7 @@ fun HomeScreen(
                             onClick = onRefresh,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
-                            Text("Refresh", color = MaterialTheme.colorScheme.onBackground)
+                            Text(stringResource(R.string.refresh), color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                 } else {
@@ -273,6 +298,83 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FolderAccessGuideDialog(
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.folder_access_guide_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                FolderPickerIllustration()
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.folder_access_guide_message),
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onContinue) {
+                Text(stringResource(R.string.continue_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.folder_access_guide_dismiss))
+            }
+        }
+    )
+}
+
+@Composable
+private fun FolderPickerIllustration() {
+    val context = LocalContext.current
+    // The original animated example contains an English button label.
+    if (LocalConfiguration.current.locales[0].language != "en") {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Text(
+                text = stringResource(R.string.folder_access_use_this_folder),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(FolderExamplePadding)
+            )
+        }
+        return
+    }
+    val imageRequest = remember(context) {
+        ImageRequest.Builder(context)
+            .data(R.drawable.folder_picker_use_folder_animated)
+            .decoderFactory(GifDecoder.Factory())
+            .build()
+    }
+    AsyncImage(
+        model = imageRequest,
+        contentDescription = stringResource(R.string.folder_access_screenshot_description),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        contentScale = ContentScale.FillBounds
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FolderAccessGuideDialogPreview() {
+    WhatsAppStatusSaverTheme {
+        FolderAccessGuideDialog(onContinue = {}, onDismiss = {})
     }
 }
 
@@ -328,7 +430,7 @@ fun StatusCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play Video",
+                            contentDescription = stringResource(R.string.play_video),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -351,7 +453,7 @@ fun StatusCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Save,
-                        contentDescription = "Save to Gallery",
+                        contentDescription = stringResource(R.string.save_to_gallery),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -362,7 +464,7 @@ fun StatusCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = "Share Anywhere",
+                        contentDescription = stringResource(R.string.share_anywhere),
                         tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(16.dp)
                     )
@@ -373,7 +475,7 @@ fun StatusCard(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Share on WhatsApp",
+                        contentDescription = stringResource(R.string.share_whatsapp),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )

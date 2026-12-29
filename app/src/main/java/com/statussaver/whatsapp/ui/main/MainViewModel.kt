@@ -1,6 +1,10 @@
 package com.statussaver.whatsapp.ui.main
 
 import android.app.Application
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
+import java.io.IOException
+import com.statussaver.whatsapp.R
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -25,7 +29,8 @@ data class MainUiState(
     val statuses: List<StatusMedia> = emptyList(),
     val isLoading: Boolean = false,
     val filter: StatusFilter = StatusFilter.ALL,
-    val errorMessage: String? = null,
+    @StringRes val errorMessage: Int? = null,
+    val showLanguagePicker: Boolean? = null,
     val isDarkTheme: Boolean = true
 )
 
@@ -38,6 +43,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val showPicker = try {
+                AppCompatDelegate.getApplicationLocales().isEmpty &&
+                    preferencesManager.needsLanguageSelection()
+            } catch (_: IOException) {
+                false
+            }
+            _uiState.update { it.copy(showLanguagePicker = showPicker) }
+        }
+
         viewModelScope.launch {
             preferencesManager.darkThemeFlow.collect { isDark ->
                 _uiState.update { it.copy(isDarkTheme = isDark) }
@@ -89,9 +104,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val folderUri = _uiState.value.folderUri
                 val statuses = repository.getStatuses(folderUri)
-                _uiState.update { it.copy(statuses = statuses, isLoading = false) }
+                _uiState.update { it.copy(statuses = statuses, isLoading = false, errorMessage = null) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "Failed to load statuses") }
+                _uiState.update { it.copy(isLoading = false, errorMessage = R.string.load_failed) }
+            }
+        }
+    }
+
+    fun confirmLanguage() {
+        _uiState.update { it.copy(showLanguagePicker = false) }
+        viewModelScope.launch {
+            try {
+                preferencesManager.confirmLanguage()
+            } catch (_: IOException) {
+                // The selection still applies for this session.
             }
         }
     }
@@ -106,13 +132,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(filter = filter) }
     }
 
-    fun saveMedia(media: StatusMedia, onResult: (Boolean, String) -> Unit) {
+    fun saveMedia(media: StatusMedia, onResult: (Boolean, Int) -> Unit) {
         viewModelScope.launch {
             val success = repository.saveMediaToGallery(getApplication(), media)
             if (success) {
-                onResult(true, "Saved to Gallery successfully")
+                onResult(true, R.string.save_success)
             } else {
-                onResult(false, "Failed to save media")
+                onResult(false, R.string.save_failed)
             }
         }
     }

@@ -2,6 +2,8 @@ package com.statussaver.whatsapp.data.repository
 
 import android.content.ContentValues
 import android.content.Context
+import androidx.core.content.ContextCompat
+import com.statussaver.whatsapp.R
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -131,9 +133,9 @@ class StatusRepository(private val context: Context) {
             type = media.mimeType
             putExtra(Intent.EXTRA_STREAM, media.uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setClipData(android.content.ClipData.newUri(context.contentResolver, "Status", media.uri))
+            setClipData(android.content.ClipData.newUri(context.contentResolver, ContextCompat.getString(context, R.string.status), media.uri))
         }
-        val chooser = Intent.createChooser(intent, "Share Status via")
+        val chooser = Intent.createChooser(intent, ContextCompat.getString(context, R.string.share_via))
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(chooser)
@@ -145,7 +147,7 @@ class StatusRepository(private val context: Context) {
             putExtra(Intent.EXTRA_STREAM, media.uri)
             setPackage("com.whatsapp")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setClipData(android.content.ClipData.newUri(context.contentResolver, "Status", media.uri))
+            setClipData(android.content.ClipData.newUri(context.contentResolver, ContextCompat.getString(context, R.string.status), media.uri))
         }
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

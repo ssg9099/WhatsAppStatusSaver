@@ -1,6 +1,8 @@
 package com.statussaver.whatsapp.ui.navigation
 
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -13,6 +15,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.statussaver.whatsapp.ui.settings.LanguagePickerDialog
+import com.statussaver.whatsapp.ui.settings.supportedLanguageTag
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -132,7 +137,26 @@ fun NavGraph(
                 slideOutHorizontally(tween(260)) { -it }
             }
         ) {
+            var language by remember {
+                mutableStateOf(supportedLanguageTag(AppCompatDelegate.getApplicationLocales()[0]))
+            }
+            var pendingLanguage by rememberSaveable { mutableStateOf<String?>(null) }
+            pendingLanguage?.let { selected ->
+                LanguagePickerDialog(
+                    language = selected,
+                    onLanguageChanged = { pendingLanguage = it },
+                    onConfirm = {
+                        pendingLanguage = null
+                        language = selected
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selected))
+                    },
+                    onBack = { pendingLanguage = null },
+                    canCancel = true
+                )
+            }
             SettingsScreen(
+                language = language,
+                onLanguageClick = { pendingLanguage = language },
                 isDarkTheme = uiState.isDarkTheme,
                 onDarkThemeChanged = viewModel::setDarkTheme,
                 onBackClick = { navController.popBackStack() }
