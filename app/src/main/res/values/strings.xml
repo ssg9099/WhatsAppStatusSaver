@@ -1,3 +1,21 @@
 <resources>
     <string name="app_name">StatusSaver</string>
+    <string name="save">Save</string>
+    <string name="save_to_gallery">Save to Gallery</string>
+    <string name="share">Share</string>
+    <string name="repost">Repost</string>
+    <string name="send_to_whatsapp">Send to WhatsApp</string>
+    <string name="photo_preview">Photo Preview</string>
+    <string name="video_preview">Video Preview</string>
+    <string name="back">Back</string>
+    <string name="refresh">Refresh</string>
+    <string name="settings">Settings</string>
+    <string name="appearance">Appearance</string>
+    <string name="light_mode">Light</string>
+    <string name="dark_mode">Dark</string>
+    <string name="about">About</string>
+    <string name="about_version">StatusSaver – Photos &amp; Videos v1.0</string>
+    <string name="developed_by">Developed by TechHelp Studio</string>
+    <string name="about_description">A lightweight, privacy-friendly app to view, save, and share photo and video statuses locally.</string>
+    <string name="disclaimer">Disclaimer: StatusSaver is not affiliated with, endorsed by, or sponsored by WhatsApp LLC or Meta Platforms, Inc.</string>
 </resources>

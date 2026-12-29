@@ -8,10 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.statussaver.whatsapp.data.datastore.PreferencesManager
 import com.statussaver.whatsapp.data.repository.StatusRepository
 import com.statussaver.whatsapp.model.StatusMedia
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class StatusFilter {
@@ -23,7 +25,8 @@ data class MainUiState(
     val statuses: List<StatusMedia> = emptyList(),
     val isLoading: Boolean = false,
     val filter: StatusFilter = StatusFilter.ALL,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isDarkTheme: Boolean = true
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -36,10 +39,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            preferencesManager.darkThemeFlow.collect { isDark ->
+                _uiState.update { it.copy(isDarkTheme = isDark) }
+            }
+        }
+
+        viewModelScope.launch {
             preferencesManager.statusFolderUriFlow.collect { uriStr ->
                 _uiState.update { it.copy(folderUri = uriStr) }
                 if (!uriStr.isNullOrBlank()) {
-                    loadStatuses()
+                    loadStatuses(showLoadingIndicator = true)
+                }
+            }
+        }
+
+        // Periodic auto-refresh every 5 seconds so new statuses are auto-loaded silently
+        viewModelScope.launch {
+            while (isActive) {
+                delay(5000)
+                val uri = _uiState.value.folderUri
+                if (!uri.isNullOrBlank()) {
+                    loadStatuses(showLoadingIndicator = false)
                 }
             }
         }
@@ -57,13 +77,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             preferencesManager.saveStatusFolderUri(uri.toString())
-            loadStatuses()
+            loadStatuses(showLoadingIndicator = true)
         }
     }
 
-    fun loadStatuses() {
+    fun loadStatuses(showLoadingIndicator: Boolean = true) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            if (showLoadingIndicator || _uiState.value.statuses.isEmpty()) {
+                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            }
             try {
                 val folderUri = _uiState.value.folderUri
                 val statuses = repository.getStatuses(folderUri)
@@ -71,6 +93,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "Failed to load statuses") }
             }
+        }
+    }
+
+    fun setDarkTheme(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesManager.saveDarkTheme(enabled)
         }
     }
 

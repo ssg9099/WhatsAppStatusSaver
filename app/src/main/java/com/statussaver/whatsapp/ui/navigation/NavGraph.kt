@@ -1,9 +1,18 @@
 package com.statussaver.whatsapp.ui.navigation
 
 import android.widget.Toast
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -12,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.statussaver.whatsapp.model.StatusMedia
 import com.statussaver.whatsapp.ui.main.HomeScreen
 import com.statussaver.whatsapp.ui.main.MainViewModel
+import com.statussaver.whatsapp.ui.main.StatusFilter
 import com.statussaver.whatsapp.ui.preview.MediaPreviewScreen
 import com.statussaver.whatsapp.ui.settings.SettingsScreen
 
@@ -28,7 +38,8 @@ fun NavGraph(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var selectedMedia: StatusMedia? = null
+    var selectedMediaIndex by remember { mutableIntStateOf(0) }
+    var previewStatuses by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
 
     NavHost(
         navController = navController,
@@ -38,17 +49,25 @@ fun NavGraph(
             HomeScreen(
                 uiState = uiState,
                 onFolderSelected = { uri -> viewModel.saveFolderUri(uri) },
-                onRefresh = { viewModel.loadStatuses() },
+                onRefresh = { viewModel.loadStatuses(showLoadingIndicator = true) },
+                onAutoRefresh = { viewModel.loadStatuses(showLoadingIndicator = false) },
                 onFilterSelected = { filter -> viewModel.setFilter(filter) },
                 onSaveMedia = { media ->
-                    viewModel.saveMedia(media) { success, msg ->
+                    viewModel.saveMedia(media) { _, msg ->
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                 },
                 onShareAnywhere = { media -> viewModel.shareMediaAnywhere(media) },
                 onShareWhatsApp = { media -> viewModel.shareMediaToWhatsApp(media) },
                 onMediaClick = { media ->
-                    selectedMedia = media
+                    val filteredList = when (uiState.filter) {
+                        StatusFilter.ALL -> uiState.statuses
+                        StatusFilter.PHOTOS -> uiState.statuses.filter { !it.isVideo }
+                        StatusFilter.VIDEOS -> uiState.statuses.filter { it.isVideo }
+                    }
+                    val index = filteredList.indexOf(media).coerceAtLeast(0)
+                    selectedMediaIndex = index
+                    previewStatuses = filteredList
                     navController.navigate(Screen.Preview.route)
                 },
                 onSettingsClick = {
@@ -56,13 +75,28 @@ fun NavGraph(
                 }
             )
         }
-        composable(Screen.Preview.route) {
-            selectedMedia?.let { media ->
+        composable(
+            route = Screen.Preview.route,
+            enterTransition = {
+                fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 10 }
+            },
+            exitTransition = {
+                fadeOut(tween(180)) + slideOutHorizontally(tween(220)) { it / 12 }
+            },
+            popEnterTransition = {
+                fadeIn(tween(200)) + slideInHorizontally(tween(240)) { -it / 12 }
+            },
+            popExitTransition = {
+                fadeOut(tween(180)) + slideOutHorizontally(tween(220)) { it / 10 }
+            }
+        ) {
+            if (previewStatuses.isNotEmpty()) {
                 MediaPreviewScreen(
-                    media = media,
+                    statuses = previewStatuses,
+                    initialIndex = selectedMediaIndex,
                     onBackClick = { navController.popBackStack() },
                     onSaveClick = { m ->
-                        viewModel.saveMedia(m) { success, msg ->
+                        viewModel.saveMedia(m) { _, msg ->
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }
                     },
@@ -73,8 +107,8 @@ fun NavGraph(
         }
         composable(Screen.Settings.route) {
             SettingsScreen(
-                folderUri = uiState.folderUri,
-                onFolderSelected = { uri -> viewModel.saveFolderUri(uri) },
+                isDarkTheme = uiState.isDarkTheme,
+                onDarkThemeChanged = viewModel::setDarkTheme,
                 onBackClick = { navController.popBackStack() }
             )
         }

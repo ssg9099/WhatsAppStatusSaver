@@ -9,6 +9,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -16,13 +24,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -32,13 +41,13 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.decode.VideoFrameDecoder
 import com.statussaver.whatsapp.model.StatusMedia
-import com.statussaver.whatsapp.ui.theme.*
 
 @Composable
 fun HomeScreen(
     uiState: MainUiState,
     onFolderSelected: (Uri) -> Unit,
     onRefresh: () -> Unit,
+    onAutoRefresh: () -> Unit = {},
     onFilterSelected: (StatusFilter) -> Unit,
     onSaveMedia: (StatusMedia) -> Unit,
     onShareAnywhere: (StatusMedia) -> Unit,
@@ -46,6 +55,18 @@ fun HomeScreen(
     onMediaClick: (StatusMedia) -> Unit,
     onSettingsClick: () -> Unit
 ) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                onAutoRefresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -64,30 +85,19 @@ fun HomeScreen(
         folderPickerLauncher.launch(intent)
     }
 
-    val filteredStatuses = remember(uiState.statuses, uiState.filter) {
-        when (uiState.filter) {
-            StatusFilter.ALL -> uiState.statuses
-            StatusFilter.PHOTOS -> uiState.statuses.filter { !it.isVideo }
-            StatusFilter.VIDEOS -> uiState.statuses.filter { it.isVideo }
-        }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("StatusSaver", color = PrimaryText, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkSurface),
+                title = { Text("StatusSaver", color = MaterialTheme.colorScheme.onBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PrimaryAccent)
-                    }
                     IconButton(onClick = onSettingsClick) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = SecondaryText)
+                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             )
         },
-        containerColor = DarkBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -98,34 +108,83 @@ fun HomeScreen(
             if (!uiState.folderUri.isNullOrBlank()) {
                 TabRow(
                     selectedTabIndex = uiState.filter.ordinal,
-                    containerColor = DarkSurface,
-                    contentColor = PrimaryAccent
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary
                 ) {
                     Tab(
                         selected = uiState.filter == StatusFilter.ALL,
                         onClick = { onFilterSelected(StatusFilter.ALL) },
-                        text = { Text("All (${uiState.statuses.size})", color = if (uiState.filter == StatusFilter.ALL) PrimaryAccent else SecondaryText) }
+                        text = { Text("All (${uiState.statuses.size})", color = if (uiState.filter == StatusFilter.ALL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     )
                     Tab(
                         selected = uiState.filter == StatusFilter.PHOTOS,
                         onClick = { onFilterSelected(StatusFilter.PHOTOS) },
-                        text = { Text("Photos (${uiState.statuses.count { !it.isVideo }})", color = if (uiState.filter == StatusFilter.PHOTOS) PrimaryAccent else SecondaryText) }
+                        text = { Text("Photos (${uiState.statuses.count { !it.isVideo }})", color = if (uiState.filter == StatusFilter.PHOTOS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     )
                     Tab(
                         selected = uiState.filter == StatusFilter.VIDEOS,
                         onClick = { onFilterSelected(StatusFilter.VIDEOS) },
-                        text = { Text("Videos (${uiState.statuses.count { it.isVideo }})", color = if (uiState.filter == StatusFilter.VIDEOS) PrimaryAccent else SecondaryText) }
+                        text = { Text("Videos (${uiState.statuses.count { it.isVideo }})", color = if (uiState.filter == StatusFilter.VIDEOS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     )
                 }
             }
 
             // Content Body
-            Box(
+            PullToRefreshBox(
+                isRefreshing = uiState.isLoading,
+                onRefresh = onRefresh,
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1f)
             ) {
-                if (uiState.folderUri.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(uiState.filter) {
+                        var totalDrag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                totalDrag += dragAmount
+                            },
+                            onDragEnd = {
+                                val filters = StatusFilter.entries
+                                val currentIndex = uiState.filter.ordinal
+                                if (totalDrag < -60f && currentIndex < filters.lastIndex) {
+                                    onFilterSelected(filters[currentIndex + 1])
+                                } else if (totalDrag > 60f && currentIndex > 0) {
+                                    onFilterSelected(filters[currentIndex - 1])
+                                }
+                                totalDrag = 0f
+                            },
+                            onDragCancel = { totalDrag = 0f }
+                        )
+                        }
+                ) {
+                    AnimatedContent(
+                        targetState = uiState.filter,
+                        transitionSpec = {
+                            val movingForward = targetState.ordinal > initialState.ordinal
+                            val enter = slideInHorizontally(
+                                animationSpec = tween(240),
+                                initialOffsetX = { width -> if (movingForward) width / 6 else -width / 6 }
+                            ) + fadeIn(tween(180))
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(200),
+                                targetOffsetX = { width -> if (movingForward) -width / 8 else width / 8 }
+                            ) + fadeOut(tween(160))
+                            enter togetherWith exit
+                        },
+                        label = "statusSectionTransition"
+                    ) { sectionFilter ->
+                        val sectionStatuses = remember(uiState.statuses, sectionFilter) {
+                            when (sectionFilter) {
+                                StatusFilter.ALL -> uiState.statuses
+                                StatusFilter.PHOTOS -> uiState.statuses.filter { !it.isVideo }
+                                StatusFilter.VIDEOS -> uiState.statuses.filter { it.isVideo }
+                            }
+                        }
+                        if (uiState.folderUri.isNullOrBlank()) {
                     // Not connected state
                     Column(
                         modifier = Modifier
@@ -138,29 +197,29 @@ fun HomeScreen(
                             text = "WhatsApp status folder is not connected.",
                             style = MaterialTheme.typography.titleLarge,
                             textAlign = TextAlign.Center,
-                            color = PrimaryText
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "Tap below to grant access to the WhatsApp Status folder (Android/media/com.whatsapp/WhatsApp/Media/.Statuses).",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
-                            color = SecondaryText
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(
                             onClick = { launchFolderPicker() },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryAccent)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Text("Grant Folder Access", color = DarkBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("Grant Folder Access", color = MaterialTheme.colorScheme.background, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         }
                     }
                 } else if (uiState.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center),
-                        color = PrimaryAccent
+                        color = MaterialTheme.colorScheme.primary
                     )
-                } else if (filteredStatuses.isEmpty()) {
+                } else if (sectionStatuses.isEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -171,32 +230,32 @@ fun HomeScreen(
                         Text(
                             text = "No statuses found",
                             style = MaterialTheme.typography.titleLarge,
-                            color = PrimaryText
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Make sure WhatsApp statuses have been viewed recently on your device.",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
-                            color = SecondaryText
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = onRefresh,
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkCard)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
-                            Text("Refresh", color = PrimaryText)
+                            Text("Refresh", color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Fixed(3),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filteredStatuses, key = { it.id }) { media ->
+                        items(sectionStatuses, key = { it.id }) { media ->
                             StatusCard(
                                 media = media,
                                 onClick = { onMediaClick(media) },
@@ -205,6 +264,8 @@ fun HomeScreen(
                                 onShareWhatsApp = { onShareWhatsApp(media) }
                             )
                         }
+                    }
+                }
                     }
                 }
             }
@@ -237,7 +298,7 @@ fun StatusCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(0.72f),
-        colors = CardDefaults.cardColors(containerColor = DarkCard),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         shape = MaterialTheme.shapes.medium
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -257,15 +318,16 @@ fun StatusCard(
                 if (media.isVideo) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(30.dp)
                             .align(Alignment.Center)
-                            .background(DarkBackground.copy(alpha = 0.6f), shape = MaterialTheme.shapes.small),
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.65f), shape = MaterialTheme.shapes.small),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Play Video",
-                            tint = PrimaryAccent
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -275,42 +337,42 @@ fun StatusCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(DarkSurface)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
                     onClick = onSave,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Save,
                         contentDescription = "Save to Gallery",
-                        tint = PrimaryAccent,
-                        modifier = Modifier.size(20.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 IconButton(
                     onClick = onShareAnywhere,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "Share Anywhere",
-                        tint = PrimaryText,
-                        modifier = Modifier.size(20.dp)
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 IconButton(
                     onClick = onShareWhatsApp,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
                         contentDescription = "Share on WhatsApp",
-                        tint = PrimaryAccent,
-                        modifier = Modifier.size(20.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

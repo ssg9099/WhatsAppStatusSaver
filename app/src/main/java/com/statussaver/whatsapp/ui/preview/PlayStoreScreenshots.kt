@@ -132,11 +132,11 @@ fun MockHomeScreen(filter: StatusFilter) {
             }
 
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(3),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered) { media ->
                     val index = sampleStatuses.indexOf(media)
@@ -159,18 +159,18 @@ fun MockHomeScreen(filter: StatusFilter) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(DarkSurface)
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    .padding(horizontal = 2.dp, vertical = 2.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(onClick = {}, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.Save, contentDescription = "Save", tint = PrimaryAccent, modifier = Modifier.size(20.dp))
+                                IconButton(onClick = {}, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Default.Save, contentDescription = "Save", tint = PrimaryAccent, modifier = Modifier.size(16.dp))
                                 }
-                                IconButton(onClick = {}, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.Share, contentDescription = "Share", tint = PrimaryText, modifier = Modifier.size(20.dp))
+                                IconButton(onClick = {}, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Default.Share, contentDescription = "Share", tint = PrimaryText, modifier = Modifier.size(16.dp))
                                 }
-                                IconButton(onClick = {}, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Repost", tint = PrimaryAccent, modifier = Modifier.size(20.dp))
+                                IconButton(onClick = {}, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Repost", tint = PrimaryAccent, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -187,25 +187,102 @@ fun MockPreviewScreen(sceneIndex: Int, isVideo: Boolean) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isVideo) "Video Preview" else "Photo Preview", color = PrimaryText, fontWeight = FontWeight.Bold) },
+                title = { Text(if (isVideo) "Video Preview (2/6)" else "Photo Preview (1/6)", color = PrimaryText, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = {}) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PrimaryText)
                     }
                 },
-                actions = {
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.Save, contentDescription = "Save", tint = PrimaryAccent)
-                    }
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.Share, contentDescription = "Share", tint = PrimaryText)
-                    }
-                    IconButton(onClick = {}) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Repost", tint = PrimaryAccent)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkSurface)
             )
+        },
+        bottomBar = {
+            Surface(
+                color = DarkSurface,
+                tonalElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {},
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryAccent),
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Save,
+                            contentDescription = null,
+                            tint = DarkBackground,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Save",
+                            color = DarkBackground,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+
+                    Button(
+                        onClick = {},
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = DarkCard),
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = PrimaryText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Share",
+                            color = PrimaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+
+                    Button(
+                        onClick = {},
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = DarkCard),
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = null,
+                            tint = PrimaryAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Repost",
+                            color = PrimaryAccent,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
         },
         containerColor = DarkBackground
     ) { paddingValues ->
