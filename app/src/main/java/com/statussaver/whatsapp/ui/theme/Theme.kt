@@ -23,7 +23,10 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF168A43),
+    primary = Color(0xFF10733B),
+    primaryContainer = Color(0xFFD4F5DF),
+    onPrimaryContainer = Color(0xFF063B20),
+    outlineVariant = Color(0xFFD3DCE3),
     background = Color(0xFFF5F7F9),
     surface = Color(0xFFFFFFFF),
     surfaceVariant = Color(0xFFE8EDF1),

@@ -54,4 +54,7 @@
     <string name="search_languages">Cari bahasa</string>
     <string name="no_languages">Bahasa tidak ditemukan</string>
     <string name="cancel">Batal</string>
+    <string name="saved">Disimpan</string>
+    <string name="selection_count">%1$d dipilih</string>
+    <string name="share_failed">Gagal membagikan media</string>
 </resources>

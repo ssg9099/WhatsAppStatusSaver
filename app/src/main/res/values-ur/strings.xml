@@ -54,4 +54,7 @@
     <string name="search_languages">زبان تلاش کریں</string>
     <string name="no_languages">کوئی زبان نہیں ملی</string>
     <string name="cancel">منسوخ کریں</string>
+    <string name="saved">محفوظ ہو گیا</string>
+    <string name="selection_count">%1$d منتخب</string>
+    <string name="share_failed">میڈیا شیئر نہیں ہو سکا</string>
 </resources>

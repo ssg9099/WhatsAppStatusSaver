@@ -2,28 +2,37 @@
 
 package com.statussaver.whatsapp.ui.preview
 
+import android.view.LayoutInflater
+import android.view.View
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.statussaver.whatsapp.ui.theme.GalleryIconSize
+import com.statussaver.whatsapp.ui.theme.GallerySpacing
+import com.statussaver.whatsapp.ui.theme.GalleryStroke
+import com.statussaver.whatsapp.ui.theme.PreviewActionPadding
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.R as Media3R
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
@@ -34,6 +43,9 @@ import com.statussaver.whatsapp.model.StatusMedia
 fun MediaPreviewScreen(
     statuses: List<StatusMedia>,
     initialIndex: Int = 0,
+    snackbar: SnackbarHostState,
+    savedNames: Set<String>,
+    savingNames: Set<String>,
     onBackClick: () -> Unit,
     onSaveClick: (StatusMedia) -> Unit,
     onShareAnywhereClick: (StatusMedia) -> Unit,
@@ -53,6 +65,7 @@ fun MediaPreviewScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -81,89 +94,58 @@ fun MediaPreviewScreen(
         },
         bottomBar = {
             currentMedia?.let { media ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 8.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                val saved = media.galleryName in savedNames
+                val saving = media.galleryName in savingNames
+                Surface(color = MaterialTheme.colorScheme.surface) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(PreviewActionPadding),
+                        horizontalArrangement = Arrangement.spacedBy(GallerySpacing),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        TextButton(
                             onClick = { onSaveClick(media) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            shape = MaterialTheme.shapes.medium,
-                            contentPadding = PaddingValues(horizontal = 4.dp)
+                            enabled = !saved && !saving,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(PreviewActionPadding)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Save,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.background,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.save),
-                                color = MaterialTheme.colorScheme.background,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (saving) {
+                                    CircularProgressIndicator(
+                                        Modifier.size(GalleryIconSize),
+                                        strokeWidth = GalleryStroke,
+                                        color = LocalContentColor.current
+                                    )
+                                } else {
+                                    Icon(
+                                        if (saved) Icons.Default.Check else Icons.Default.Download,
+                                        null, Modifier.size(GalleryIconSize)
+                                    )
+                                }
+                                Text(stringResource(if (saved) R.string.saved else R.string.save))
+                            }
                         }
-
-                        Button(
+                        TextButton(
                             onClick = { onShareAnywhereClick(media) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = MaterialTheme.shapes.medium,
-                            contentPadding = PaddingValues(horizontal = 4.dp)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(PreviewActionPadding)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.share),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.Share, null, Modifier.size(GalleryIconSize))
+                                Text(stringResource(R.string.share))
+                            }
                         }
-
-                        Button(
+                        TextButton(
                             onClick = { onShareWhatsAppClick(media) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = MaterialTheme.shapes.medium,
-                            contentPadding = PaddingValues(horizontal = 4.dp)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(PreviewActionPadding)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.repost),
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(GalleryIconSize))
+                                Text(stringResource(R.string.whatsapp_label))
+                            }
                         }
                     }
                 }
@@ -199,14 +181,40 @@ fun MediaPreviewScreen(
                             }
                         }
 
+                        val zoom = remember(exoPlayer) { MediaZoomState() }
+                        var playerView by remember { mutableStateOf<PlayerView?>(null) }
                         AndroidView(
                             factory = { ctx ->
-                                PlayerView(ctx).apply {
-                                    player = exoPlayer
-                                    useController = true
+                                val view = LayoutInflater.from(ctx)
+                                    .inflate(R.layout.preview_video_player, null) as PlayerView
+                                // Leave buttons and the seek bar clickable. Compose handles
+                                // taps on the video to distinguish single and double taps.
+                                view.isClickable = false
+                                playerView = view
+                                val frame = view.findViewById<View>(Media3R.id.exo_content_frame)
+                                frame.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                                    zoom.resize(mediaSize = Size(v.width.toFloat(), v.height.toFloat()))
                                 }
+                                view
                             },
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .mediaZoomGestures(zoom) { playerView?.performClick() }
+                                .semantics {
+                                    onClick {
+                                        playerView?.performClick()
+                                        true
+                                    }
+                                },
+                            onRelease = { it.player = null },
+                            update = { view ->
+                                view.player = exoPlayer
+                                val frame = view.findViewById<View>(Media3R.id.exo_content_frame)
+                                frame.scaleX = zoom.scale
+                                frame.scaleY = zoom.scale
+                                frame.translationX = zoom.offset.x
+                                frame.translationY = zoom.offset.y
+                            }
                         )
                     } else {
                         val model = remember(media) {
@@ -224,10 +232,12 @@ fun MediaPreviewScreen(
                         )
                     }
                 } else {
+                    val zoom = remember(media.uri) { MediaZoomState() }
                     AsyncImage(
                         model = media.uri,
                         contentDescription = media.name,
-                        modifier = Modifier.fillMaxSize(),
+                        onSuccess = { zoom.resize(mediaSize = it.painter.intrinsicSize) },
+                        modifier = Modifier.fillMaxSize().photoZoom(zoom),
                         contentScale = ContentScale.Fit
                     )
                 }

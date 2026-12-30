@@ -12,6 +12,9 @@ import androidx.lifecycle.viewModelScope
 import com.statussaver.whatsapp.data.datastore.PreferencesManager
 import com.statussaver.whatsapp.data.repository.StatusRepository
 import com.statussaver.whatsapp.model.StatusMedia
+import com.statussaver.whatsapp.domain.Result
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +30,9 @@ enum class StatusFilter {
 data class MainUiState(
     val folderUri: String? = null,
     val statuses: List<StatusMedia> = emptyList(),
+    val selectedIds: Set<String> = emptySet(),
+    val savedNames: Set<String> = emptySet(),
+    val savingNames: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val filter: StatusFilter = StatusFilter.ALL,
     @StringRes val errorMessage: Int? = null,
@@ -41,6 +47,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    private val messages = Channel<Int>(Channel.CONFLATED)
+    val feedback = messages.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -74,7 +82,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 delay(5000)
                 val uri = _uiState.value.folderUri
                 if (!uri.isNullOrBlank()) {
-                    loadStatuses(showLoadingIndicator = false)
+                    loadStatuses(showLoadingIndicator = false, checkGallery = false)
                 }
             }
         }
@@ -96,7 +104,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadStatuses(showLoadingIndicator: Boolean = true) {
+    fun loadStatuses(showLoadingIndicator: Boolean = true, checkGallery: Boolean = true) {
         viewModelScope.launch {
             if (showLoadingIndicator || _uiState.value.statuses.isEmpty()) {
                 _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -104,7 +112,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val folderUri = _uiState.value.folderUri
                 val statuses = repository.getStatuses(folderUri)
-                _uiState.update { it.copy(statuses = statuses, isLoading = false, errorMessage = null) }
+                val before = _uiState.value.savedNames
+                val gallery = if (checkGallery) repository.savedNames() else null
+                _uiState.update { state ->
+                    // Retain saves that finished while MediaStore was being queried.
+                    val saved = if (gallery is Result.Success) {
+                        gallery.value + (state.savedNames - before)
+                    } else state.savedNames
+                    state.copy(
+                        statuses = statuses,
+                        selectedIds = state.selectedIds.filterTo(mutableSetOf()) { id ->
+                            statuses.any { it.id == id }
+                        },
+                        savedNames = saved,
+                        isLoading = false,
+                        errorMessage = null
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errorMessage = R.string.load_failed) }
             }
@@ -129,25 +153,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setFilter(filter: StatusFilter) {
-        _uiState.update { it.copy(filter = filter) }
+        _uiState.update { it.copy(filter = filter, selectedIds = emptySet()) }
     }
 
-    fun saveMedia(media: StatusMedia, onResult: (Boolean, Int) -> Unit) {
-        viewModelScope.launch {
-            val success = repository.saveMediaToGallery(getApplication(), media)
-            if (success) {
-                onResult(true, R.string.save_success)
-            } else {
-                onResult(false, R.string.save_failed)
-            }
+    fun toggleSelection(media: StatusMedia) {
+        _uiState.update {
+            val ids = it.selectedIds
+            it.copy(selectedIds = if (media.id in ids) ids - media.id else ids + media.id)
         }
     }
 
+    fun clearSelection() {
+        _uiState.update { it.copy(selectedIds = emptySet()) }
+    }
+
+    private fun selectedMedia(): List<StatusMedia> {
+        val state = uiState.value
+        return state.statuses.filter { it.id in state.selectedIds }
+    }
+
+    fun saveSelected() {
+        saveBatch(selectedMedia())
+        clearSelection()
+    }
+
+    fun saveMedia(media: StatusMedia) = saveBatch(listOf(media))
+
+    private fun saveBatch(items: List<StatusMedia>) {
+        val state = uiState.value
+        val pending = items.filter {
+            it.galleryName !in state.savedNames && it.galleryName !in state.savingNames
+        }
+        if (pending.isEmpty()) return
+        _uiState.update { it.copy(savingNames = it.savingNames + pending.map(StatusMedia::galleryName)) }
+        viewModelScope.launch {
+            var failed = false
+            for (media in pending) {
+                val success = repository.saveMediaToGallery(media) is Result.Success
+                if (!success) failed = true
+                _uiState.update {
+                    it.copy(
+                        savingNames = it.savingNames - media.galleryName,
+                        savedNames = if (success) it.savedNames + media.galleryName else it.savedNames
+                    )
+                }
+            }
+            messages.send(if (failed) R.string.save_failed else R.string.save_success)
+        }
+    }
+
+    fun shareSelected() {
+        if (reportShare(repository.shareMediaAnywhere(selectedMedia()))) clearSelection()
+    }
+
     fun shareMediaAnywhere(media: StatusMedia) {
-        repository.shareMediaAnywhere(getApplication(), media)
+        reportShare(repository.shareMediaAnywhere(listOf(media)))
     }
 
     fun shareMediaToWhatsApp(media: StatusMedia) {
-        repository.shareMediaToWhatsApp(getApplication(), media)
+        reportShare(repository.shareMediaToWhatsApp(media))
+    }
+
+    private fun reportShare(result: Result<Unit>): Boolean {
+        if (result is Result.Failure) messages.trySend(R.string.share_failed)
+        return result is Result.Success
     }
 }

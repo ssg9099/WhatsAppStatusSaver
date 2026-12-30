@@ -54,4 +54,7 @@
     <string name="search_languages">Buscar idioma</string>
     <string name="no_languages">Nenhum idioma encontrado</string>
     <string name="cancel">Cancelar</string>
+    <string name="saved">Salvo</string>
+    <string name="selection_count">Seleção: %1$d</string>
+    <string name="share_failed">Não foi possível compartilhar a mídia</string>
 </resources>

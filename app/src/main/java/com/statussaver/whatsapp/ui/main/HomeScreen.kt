@@ -13,7 +13,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -27,9 +34,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Save
+import com.statussaver.whatsapp.ui.theme.GalleryBadgeSize
+import com.statussaver.whatsapp.ui.theme.GalleryIconSize
+import com.statussaver.whatsapp.ui.theme.GallerySpacing
+import com.statussaver.whatsapp.ui.theme.GalleryStroke
+import com.statussaver.whatsapp.ui.theme.GalleryTouchTarget
+import com.statussaver.whatsapp.ui.theme.PrimaryAccent
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.filled.Share
@@ -40,6 +54,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import com.statussaver.whatsapp.ui.preview.RealPhotoMediaThumbnail
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,8 +77,11 @@ fun HomeScreen(
     onAutoRefresh: () -> Unit = {},
     onFilterSelected: (StatusFilter) -> Unit,
     onSaveMedia: (StatusMedia) -> Unit,
-    onShareAnywhere: (StatusMedia) -> Unit,
-    onShareWhatsApp: (StatusMedia) -> Unit,
+    snackbar: SnackbarHostState,
+    onToggleSelection: (StatusMedia) -> Unit,
+    onClearSelection: () -> Unit,
+    onSaveSelected: () -> Unit,
+    onShareSelected: () -> Unit,
     onMediaClick: (StatusMedia) -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -108,17 +127,42 @@ fun HomeScreen(
         )
     }
 
+    val selecting = uiState.selectedIds.isNotEmpty()
+    BackHandler(enabled = selecting, onBack = onClearSelection)
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.onBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                title = {
+                    Text(
+                        if (selecting) stringResource(R.string.selection_count, uiState.selectedIds.size)
+                        else stringResource(R.string.app_name),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = stringResource(R.string.settings),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    if (selecting) {
+                        IconButton(onClick = onClearSelection) {
+                            Icon(Icons.Default.Close, stringResource(R.string.cancel))
+                        }
+                    } else {
+                        IconButton(onClick = onSettingsClick) {
+                            Icon(Icons.Default.Menu, stringResource(R.string.settings))
+                        }
+                    }
+                },
+                actions = {
+                    if (selecting) {
+                        val canSave = uiState.statuses.any {
+                            it.id in uiState.selectedIds && it.galleryName !in uiState.savedNames &&
+                                it.galleryName !in uiState.savingNames
+                        }
+                        IconButton(onClick = onSaveSelected, enabled = canSave) {
+                            Icon(Icons.Default.Download, stringResource(R.string.save_to_gallery))
+                        }
+                        IconButton(onClick = onShareSelected) {
+                            Icon(Icons.Default.Share, stringResource(R.string.share_anywhere))
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -168,7 +212,8 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(uiState.filter, rtl) {
+                        .pointerInput(uiState.filter, rtl, selecting) {
+                        if (selecting) return@pointerInput
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { change, dragAmount ->
@@ -279,17 +324,20 @@ fun HomeScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        contentPadding = PaddingValues(GallerySpacing),
+                        horizontalArrangement = Arrangement.spacedBy(GallerySpacing),
+                        verticalArrangement = Arrangement.spacedBy(GallerySpacing)
                     ) {
                         items(sectionStatuses, key = { it.id }) { media ->
                             StatusCard(
                                 media = media,
+                                saved = media.galleryName in uiState.savedNames,
+                                saving = media.galleryName in uiState.savingNames,
+                                selecting = selecting,
+                                isSelected = media.id in uiState.selectedIds,
                                 onClick = { onMediaClick(media) },
                                 onSave = { onSaveMedia(media) },
-                                onShareAnywhere = { onShareAnywhere(media) },
-                                onShareWhatsApp = { onShareWhatsApp(media) }
+                                onToggle = { onToggleSelection(media) }
                             )
                         }
                     }
@@ -378,13 +426,17 @@ private fun FolderAccessGuideDialogPreview() {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun StatusCard(
     media: StatusMedia,
+    saved: Boolean,
+    saving: Boolean,
+    selecting: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
     onSave: () -> Unit,
-    onShareAnywhere: () -> Unit,
-    onShareWhatsApp: () -> Unit
+    onToggle: () -> Unit
 ) {
     val context = LocalContext.current
     val model = remember(media) {
@@ -399,88 +451,109 @@ fun StatusCard(
         }
     }
 
+    val savedLabel = stringResource(R.string.saved)
+    val shape = MaterialTheme.shapes.small
+    val scrim = Color.Black.copy(alpha = 0.6f)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.72f),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = MaterialTheme.shapes.medium
+            .aspectRatio(0.75f)
+            .then(if (isSelected) Modifier.border(GalleryStroke, PrimaryAccent, shape) else Modifier),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clickable(onClick = onClick)
-            ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .combinedClickable(onClick = if (selecting) onToggle else onClick, onLongClick = onToggle)
+                .semantics {
+                    if (selecting) selected = isSelected
+                    if (saved) stateDescription = savedLabel
+                }
+        ) {
+            if (LocalInspectionMode.current) {
+                RealPhotoMediaThumbnail(index = media.id.toIntOrNull() ?: 0, isVideo = false)
+            } else {
                 AsyncImage(
                     model = model,
                     contentDescription = media.name,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
+            }
+            if (isSelected) {
+                Box(Modifier.matchParentSize().background(PrimaryAccent.copy(alpha = 0.22f)))
+            }
+            if (media.isVideo) {
+                Box(
+                    Modifier.align(Alignment.Center).size(GalleryBadgeSize).background(scrim, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.PlayArrow, stringResource(R.string.play_video),
+                        Modifier.size(GalleryIconSize), tint = Color.White)
+                }
+            }
 
-                if (media.isVideo) {
+            val corner = Modifier.align(Alignment.BottomEnd).size(GalleryTouchTarget)
+            if (selecting) {
+                Box(corner, contentAlignment = Alignment.Center) {
                     Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .align(Alignment.Center)
-                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.65f), shape = MaterialTheme.shapes.small),
+                        Modifier.size(GalleryIconSize)
+                            .background(if (isSelected) PrimaryAccent else scrim, CircleShape)
+                            .border(GalleryStroke, Color.White, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = stringResource(R.string.play_video),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        if (isSelected) Icon(Icons.Default.Check, null, tint = Color.Black)
+                    }
+                }
+            } else {
+                AnimatedContent(
+                    targetState = saved,
+                    modifier = corner.wrapContentSize(),
+                    contentAlignment = Alignment.Center,
+                    label = "gallerySave"
+                ) { complete ->
+                    val badge = Modifier.size(GalleryBadgeSize).background(scrim, CircleShape)
+                    when {
+                        complete -> Box(badge, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Check, null, Modifier.size(GalleryIconSize), tint = PrimaryAccent)
+                        }
+                        saving -> Box(badge, contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                Modifier.size(GalleryIconSize), color = Color.White, strokeWidth = GalleryStroke
+                            )
+                        }
+                        else -> IconButton(onClick = onSave, modifier = Modifier.size(GalleryTouchTarget)) {
+                            Box(badge, contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Download, stringResource(R.string.save_to_gallery),
+                                    Modifier.size(GalleryIconSize), tint = Color.White)
+                            }
+                        }
                     }
                 }
             }
-
-            // Bottom action bar with 3 buttons: Save, Share Anywhere, Share on WhatsApp
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onSave,
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Save,
-                        contentDescription = stringResource(R.string.save_to_gallery),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onShareAnywhere,
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = stringResource(R.string.share_anywhere),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onShareWhatsApp,
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = stringResource(R.string.share_whatsapp),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
         }
+    }
+}
+
+@Preview(showBackground = true, device = "spec:width=360dp,height=540dp,dpi=160")
+@Composable
+private fun GalleryPreview() {
+    val items = List(6) { index ->
+        StatusMedia(
+            index.toString(), Uri.EMPTY, "Status $index", "image/jpeg", 0L, 0L, index % 2 == 1
+        )
+    }
+    WhatsAppStatusSaverTheme {
+        HomeScreen(
+            uiState = MainUiState(
+                folderUri = "preview", statuses = items,
+                savedNames = setOf(items.first().galleryName)
+            ),
+            snackbar = remember { SnackbarHostState() },
+            onFolderSelected = {}, onRefresh = {}, onFilterSelected = {},
+            onSaveMedia = {}, onToggleSelection = {}, onClearSelection = {},
+            onSaveSelected = {}, onShareSelected = {}, onMediaClick = {}, onSettingsClick = {}
+        )
     }
 }

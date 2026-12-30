@@ -54,4 +54,7 @@
     <string name="search_languages">भाषा खोजें</string>
     <string name="no_languages">कोई भाषा नहीं मिली</string>
     <string name="cancel">रद्द करें</string>
+    <string name="saved">सेव किया गया</string>
+    <string name="selection_count">%1$d चुने गए</string>
+    <string name="share_failed">मीडिया शेयर नहीं हो सका</string>
 </resources>

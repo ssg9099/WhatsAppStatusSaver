@@ -54,4 +54,7 @@
     <string name="search_languages">البحث عن لغة</string>
     <string name="no_languages">لم يتم العثور على لغات</string>
     <string name="cancel">إلغاء</string>
+    <string name="saved">تم الحفظ</string>
+    <string name="selection_count">تم تحديد %1$d</string>
+    <string name="share_failed">تعذرت مشاركة الوسائط</string>
 </resources>

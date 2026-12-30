@@ -54,4 +54,7 @@
     <string name="search_languages">Dil ara</string>
     <string name="no_languages">Dil bulunamadı</string>
     <string name="cancel">İptal</string>
+    <string name="saved">Kaydedildi</string>
+    <string name="selection_count">%1$d seçildi</string>
+    <string name="share_failed">Medya paylaşılamadı</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.statussaver.whatsapp.ui.navigation
 
-import android.widget.Toast
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.animation.EnterTransition
@@ -45,6 +47,12 @@ fun NavGraph(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel, context) {
+        viewModel.feedback.collectLatest { message ->
+            snackbar.showSnackbar(context.getString(message))
+        }
+    }
     var selectedMediaIndex by remember { mutableIntStateOf(0) }
     var previewStatuses by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
 
@@ -75,13 +83,12 @@ fun NavGraph(
                 onRefresh = { viewModel.loadStatuses(showLoadingIndicator = true) },
                 onAutoRefresh = { viewModel.loadStatuses(showLoadingIndicator = false) },
                 onFilterSelected = { filter -> viewModel.setFilter(filter) },
-                onSaveMedia = { media ->
-                    viewModel.saveMedia(media) { _, msg ->
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onShareAnywhere = { media -> viewModel.shareMediaAnywhere(media) },
-                onShareWhatsApp = { media -> viewModel.shareMediaToWhatsApp(media) },
+                snackbar = snackbar,
+                onSaveMedia = viewModel::saveMedia,
+                onToggleSelection = viewModel::toggleSelection,
+                onClearSelection = viewModel::clearSelection,
+                onSaveSelected = viewModel::saveSelected,
+                onShareSelected = viewModel::shareSelected,
                 onMediaClick = { media ->
                     val filteredList = when (uiState.filter) {
                         StatusFilter.ALL -> uiState.statuses
@@ -118,11 +125,10 @@ fun NavGraph(
                     statuses = previewStatuses,
                     initialIndex = selectedMediaIndex,
                     onBackClick = { navController.popBackStack() },
-                    onSaveClick = { m ->
-                        viewModel.saveMedia(m) { _, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    snackbar = snackbar,
+                    savedNames = uiState.savedNames,
+                    savingNames = uiState.savingNames,
+                    onSaveClick = viewModel::saveMedia,
                     onShareAnywhereClick = { m -> viewModel.shareMediaAnywhere(m) },
                     onShareWhatsAppClick = { m -> viewModel.shareMediaToWhatsApp(m) }
                 )
