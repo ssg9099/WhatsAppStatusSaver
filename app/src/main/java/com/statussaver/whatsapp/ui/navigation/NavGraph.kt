@@ -1,9 +1,27 @@
 package com.statussaver.whatsapp.ui.navigation
 
-import android.widget.Toast
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.statussaver.whatsapp.ui.settings.LanguagePickerDialog
+import com.statussaver.whatsapp.ui.settings.supportedLanguageTag
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -12,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import com.statussaver.whatsapp.model.StatusMedia
 import com.statussaver.whatsapp.ui.main.HomeScreen
 import com.statussaver.whatsapp.ui.main.MainViewModel
+import com.statussaver.whatsapp.ui.main.StatusFilter
 import com.statussaver.whatsapp.ui.preview.MediaPreviewScreen
 import com.statussaver.whatsapp.ui.settings.SettingsScreen
 
@@ -28,27 +47,57 @@ fun NavGraph(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var selectedMedia: StatusMedia? = null
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel, context) {
+        viewModel.feedback.collectLatest { message ->
+            snackbar.showSnackbar(context.getString(message))
+        }
+    }
+    var selectedMediaIndex by remember { mutableIntStateOf(0) }
+    var previewStatuses by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
 
     NavHost(
         navController = navController,
         startDestination = Screen.Home.route
     ) {
-        composable(Screen.Home.route) {
+        composable(
+            route = Screen.Home.route,
+            exitTransition = {
+                if (targetState.destination.route == Screen.Settings.route) {
+                    slideOutHorizontally(tween(300)) { it }
+                } else {
+                    ExitTransition.None
+                }
+            },
+            popEnterTransition = {
+                if (initialState.destination.route == Screen.Settings.route) {
+                    slideInHorizontally(tween(300)) { it }
+                } else {
+                    EnterTransition.None
+                }
+            }
+        ) {
             HomeScreen(
                 uiState = uiState,
                 onFolderSelected = { uri -> viewModel.saveFolderUri(uri) },
-                onRefresh = { viewModel.loadStatuses() },
+                onRefresh = { viewModel.loadStatuses(showLoadingIndicator = true) },
+                onAutoRefresh = { viewModel.loadStatuses(showLoadingIndicator = false) },
                 onFilterSelected = { filter -> viewModel.setFilter(filter) },
-                onSaveMedia = { media ->
-                    viewModel.saveMedia(media) { success, msg ->
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onShareAnywhere = { media -> viewModel.shareMediaAnywhere(media) },
-                onShareWhatsApp = { media -> viewModel.shareMediaToWhatsApp(media) },
+                snackbar = snackbar,
+                onSaveMedia = viewModel::saveMedia,
+                onToggleSelection = viewModel::toggleSelection,
+                onClearSelection = viewModel::clearSelection,
+                onSaveSelected = viewModel::saveSelected,
+                onShareSelected = viewModel::shareSelected,
                 onMediaClick = { media ->
-                    selectedMedia = media
+                    val filteredList = when (uiState.filter) {
+                        StatusFilter.ALL -> uiState.statuses
+                        StatusFilter.PHOTOS -> uiState.statuses.filter { !it.isVideo }
+                        StatusFilter.VIDEOS -> uiState.statuses.filter { it.isVideo }
+                    }
+                    val index = filteredList.indexOf(media).coerceAtLeast(0)
+                    selectedMediaIndex = index
+                    previewStatuses = filteredList
                     navController.navigate(Screen.Preview.route)
                 },
                 onSettingsClick = {
@@ -56,25 +105,66 @@ fun NavGraph(
                 }
             )
         }
-        composable(Screen.Preview.route) {
-            selectedMedia?.let { media ->
+        composable(
+            route = Screen.Preview.route,
+            enterTransition = {
+                fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 10 }
+            },
+            exitTransition = {
+                fadeOut(tween(180)) + slideOutHorizontally(tween(220)) { it / 12 }
+            },
+            popEnterTransition = {
+                fadeIn(tween(200)) + slideInHorizontally(tween(240)) { -it / 12 }
+            },
+            popExitTransition = {
+                fadeOut(tween(180)) + slideOutHorizontally(tween(220)) { it / 10 }
+            }
+        ) {
+            if (previewStatuses.isNotEmpty()) {
                 MediaPreviewScreen(
-                    media = media,
+                    statuses = previewStatuses,
+                    initialIndex = selectedMediaIndex,
                     onBackClick = { navController.popBackStack() },
-                    onSaveClick = { m ->
-                        viewModel.saveMedia(m) { success, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    snackbar = snackbar,
+                    savedNames = uiState.savedNames,
+                    savingNames = uiState.savingNames,
+                    onSaveClick = viewModel::saveMedia,
                     onShareAnywhereClick = { m -> viewModel.shareMediaAnywhere(m) },
                     onShareWhatsAppClick = { m -> viewModel.shareMediaToWhatsApp(m) }
                 )
             }
         }
-        composable(Screen.Settings.route) {
+        composable(
+            route = Screen.Settings.route,
+            enterTransition = {
+                slideInHorizontally(tween(300)) { -it / 4 }
+            },
+            popExitTransition = {
+                slideOutHorizontally(tween(260)) { -it }
+            }
+        ) {
+            var language by remember {
+                mutableStateOf(supportedLanguageTag(AppCompatDelegate.getApplicationLocales()[0]))
+            }
+            var pendingLanguage by rememberSaveable { mutableStateOf<String?>(null) }
+            pendingLanguage?.let { selected ->
+                LanguagePickerDialog(
+                    language = selected,
+                    onLanguageChanged = { pendingLanguage = it },
+                    onConfirm = {
+                        pendingLanguage = null
+                        language = selected
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selected))
+                    },
+                    onBack = { pendingLanguage = null },
+                    canCancel = true
+                )
+            }
             SettingsScreen(
-                folderUri = uiState.folderUri,
-                onFolderSelected = { uri -> viewModel.saveFolderUri(uri) },
+                language = language,
+                onLanguageClick = { pendingLanguage = language },
+                isDarkTheme = uiState.isDarkTheme,
+                onDarkThemeChanged = viewModel::setDarkTheme,
                 onBackClick = { navController.popBackStack() }
             )
         }
